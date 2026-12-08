@@ -16,6 +16,7 @@
   cadical,
   clang,
   leangz,
+  rustPlatform,
   makeWrapper,
   pkg-config,
   libuv,
@@ -39,6 +40,23 @@ let
     };
     doCheck = false;
   });
+
+  # nixpkgs' leangz lags behind the `LEANTAR_VERSION` in `CMakeLists.txt`.
+  leangz' = leangz.overrideAttrs (
+    final: _old: {
+      version = "0.1.20";
+      src = fetchFromGitHub {
+        owner = "digama0";
+        repo = "leangz";
+        tag = "v${final.version}";
+        hash = "sha256-EDei1ykLtjj8Qd9soL2p0h8lL+wQOgi5vQGWDbf1NK4=";
+      };
+      cargoDeps = rustPlatform.fetchCargoVendor {
+        inherit (final) pname version src;
+        hash = "sha256-h0cbvqmX5p0/Me6kPKpcuMUcVivII2n4Z0D/DNyAVDI=";
+      };
+    }
+  );
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "lean4-toolchain";
@@ -82,7 +100,7 @@ stdenv.mkDerivation (finalAttrs: {
     cmake
     pkg-config
     makeWrapper
-    leangz # provides leantar
+    leangz' # provides leantar
     # CMake resolves ExternalProject git downloads at configure time (lean4lean etc., never built).
     git
   ]
@@ -104,6 +122,15 @@ stdenv.mkDerivation (finalAttrs: {
     "-DCADICAL_INCLUDE_DIR=${lib.getDev cadical'}/include"
     "-DUSE_MIMALLOC=${if enableMimalloc then "ON" else "OFF"}"
   ];
+
+  # Upstream ships stage2 in releases. On a release branch stage0 lags behind src, so the
+  # stage1 library is elaborated by an older compiler and differs from the official one.
+  buildFlags = [ "stage2" ];
+  installPhase = ''
+    runHook preInstall
+    make -C stage2 install
+    runHook postInstall
+  '';
 
   doCheck = false;
   nativeCheckInputs = [
