@@ -126,11 +126,7 @@ stdenv.mkDerivation (finalAttrs: {
   # Upstream ships stage2 in releases. On a release branch stage0 lags behind src, so the
   # stage1 library is elaborated by an older compiler and differs from the official one.
   buildFlags = [ "stage2" ];
-  installPhase = ''
-    runHook preInstall
-    make -C stage2 install
-    runHook postInstall
-  '';
+  installFlags = [ "-C" "stage2" ];
 
   doCheck = false;
   nativeCheckInputs = [
